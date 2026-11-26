@@ -29,8 +29,16 @@ export function DriveProvider({ children }: { children: ReactNode }) {
   const [reconnects, setReconnects] = useState(0);
   const wasConnected = useRef<boolean | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const alive = useRef(true);
+  const again = useRef<() => void>(() => {});
 
   const refresh = useCallback(async () => {
+    const schedule = () => {
+      if (!alive.current) return;
+      if (timer.current) clearTimeout(timer.current);
+      const delay = wasConnected.current === false ? 4000 : 10000;
+      timer.current = setTimeout(() => again.current(), delay);
+    };
     setChecking(true);
     try {
       const res = await api<DriveStatusResponse>("/api/drive/status?fresh=1");
@@ -43,31 +51,24 @@ export function DriveProvider({ children }: { children: ReactNode }) {
       // Keep the last known status; the next poll will try again.
     } finally {
       setChecking(false);
+      schedule();
     }
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    const loop = async () => {
-      await refresh();
-      if (cancelled) return;
-      const delay = wasConnected.current === false ? 4000 : 20000;
-      timer.current = setTimeout(loop, delay);
-    };
-    void loop();
-    const wake = () => {
-      if (timer.current) clearTimeout(timer.current);
-      void loop();
-    };
+    alive.current = true;
+    again.current = () => void refresh();
+    void refresh();
     const onVisible = () => {
-      if (document.visibilityState === "visible") wake();
+      if (document.visibilityState === "visible") void refresh();
     };
-    window.addEventListener("online", wake);
+    const onOnline = () => void refresh();
+    window.addEventListener("online", onOnline);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
-      cancelled = true;
+      alive.current = false;
       if (timer.current) clearTimeout(timer.current);
-      window.removeEventListener("online", wake);
+      window.removeEventListener("online", onOnline);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [refresh]);

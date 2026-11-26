@@ -65,7 +65,7 @@ export function Viewer({
       role="dialog"
       aria-modal="true"
       aria-label={entry.name}
-      className="fixed inset-0 z-50 flex flex-col bg-black/95 text-white"
+      className="fixed inset-0 z-50 flex flex-col bg-black text-white"
       onTouchStart={(e) => {
         const t = e.touches[0];
         touchStart.current = { x: t.clientX, y: t.clientY };

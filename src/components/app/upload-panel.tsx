@@ -31,7 +31,7 @@ export function UploadPanel() {
   return (
     <section
       aria-label="Uploads"
-      className="fixed inset-x-3 bottom-3 z-40 mx-auto max-w-md overflow-hidden rounded-2xl border bg-popover shadow-xl sm:right-4 sm:left-auto sm:mr-0 sm:w-96"
+      className="fixed inset-x-3 right-20 bottom-3 z-40 mx-auto max-w-md overflow-hidden rounded-2xl border bg-popover shadow-xl sm:right-4 sm:left-auto sm:mr-0 sm:w-96"
       style={{ marginBottom: "env(safe-area-inset-bottom)" }}
     >
       <header className="flex items-center gap-2 px-3 py-2.5">

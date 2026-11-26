@@ -29,7 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-dvh bg-background text-foreground antialiased">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <TooltipProvider delay={200}>{children}</TooltipProvider>
-          <Toaster position="top-center" richColors closeButton />
+          <Toaster position="bottom-center" offset={{ bottom: 24 }} mobileOffset={{ bottom: 88, left: 12, right: 12 }} richColors />
           <RegisterServiceWorker />
         </ThemeProvider>
       </body>

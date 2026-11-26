@@ -246,7 +246,6 @@ export function FileBrowser({ space, path }: { space: Space; path: string[] }) {
       return;
     }
     enqueue(Array.from(list), space, path);
-    toast(`Uploading ${list.length} file${list.length === 1 ? "" : "s"}`);
   }
 
   async function createFolder(name: string) {
