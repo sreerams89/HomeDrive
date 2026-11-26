@@ -1,0 +1,80 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { api } from "@/lib/client/api";
+import type { DriveStatus, DriveStatusResponse } from "@/lib/client/types";
+
+interface DriveContextValue {
+  status: DriveStatus | null;
+  access: DriveStatusResponse["access"] | null;
+  checking: boolean;
+  lastChecked: number | null;
+  reconnects: number;
+  refresh: () => Promise<void>;
+}
+
+const DriveContext = createContext<DriveContextValue | null>(null);
+
+export function useDrive(): DriveContextValue {
+  const ctx = useContext(DriveContext);
+  if (!ctx) throw new Error("useDrive must be used inside DriveProvider");
+  return ctx;
+}
+
+export function DriveProvider({ children }: { children: ReactNode }) {
+  const [status, setStatus] = useState<DriveStatus | null>(null);
+  const [access, setAccess] = useState<DriveStatusResponse["access"] | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [lastChecked, setLastChecked] = useState<number | null>(null);
+  const [reconnects, setReconnects] = useState(0);
+  const wasConnected = useRef<boolean | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const refresh = useCallback(async () => {
+    setChecking(true);
+    try {
+      const res = await api<DriveStatusResponse>("/api/drive/status?fresh=1");
+      setStatus(res.status);
+      setAccess(res.access);
+      setLastChecked(Date.now());
+      if (wasConnected.current === false && res.status.connected) setReconnects((n) => n + 1);
+      wasConnected.current = res.status.connected;
+    } catch {
+      // Keep the last known status; the next poll will try again.
+    } finally {
+      setChecking(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loop = async () => {
+      await refresh();
+      if (cancelled) return;
+      const delay = wasConnected.current === false ? 4000 : 20000;
+      timer.current = setTimeout(loop, delay);
+    };
+    void loop();
+    const wake = () => {
+      if (timer.current) clearTimeout(timer.current);
+      void loop();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") wake();
+    };
+    window.addEventListener("online", wake);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      if (timer.current) clearTimeout(timer.current);
+      window.removeEventListener("online", wake);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [refresh]);
+
+  const value = useMemo(
+    () => ({ status, access, checking, lastChecked, reconnects, refresh }),
+    [status, access, checking, lastChecked, reconnects, refresh],
+  );
+  return <DriveContext.Provider value={value}>{children}</DriveContext.Provider>;
+}

@@ -8,16 +8,22 @@ const securityHeaders = [
     key: "Permissions-Policy",
     value: "camera=(), microphone=(), geolocation=(), payment=()",
   },
+];
+
+const dev = process.env.NODE_ENV === "development";
+
+const pageHeaders = [
+  ...securityHeaders,
   {
     key: "Content-Security-Policy",
     value: [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline'",
+      `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob:",
       "media-src 'self' blob:",
       "font-src 'self' data:",
-      "connect-src 'self'",
+      `connect-src 'self'${dev ? " ws: wss:" : ""}`,
       "worker-src 'self'",
       "manifest-src 'self'",
       "frame-ancestors 'none'",
@@ -33,7 +39,10 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   serverExternalPackages: ["sharp"],
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/api/:path*", headers: securityHeaders },
+      { source: "/((?!api/).*)", headers: pageHeaders },
+    ];
   },
   turbopack: {
     rules: {

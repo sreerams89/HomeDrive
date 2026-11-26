@@ -1,5 +1,5 @@
 import { ApiError, authenticate, json, logActivity, readJson, route, str, withSessionCookie } from "@/lib/http/api";
-import { assertNotLimited, ipKey } from "@/lib/auth/flows";
+import { assertNotLimited } from "@/lib/auth/flows";
 import { hashPassword, passwordProblem, verifyPassword } from "@/lib/auth/password";
 import { limiters } from "@/lib/auth/ratelimit";
 import { generateRecoveryCodes } from "@/lib/auth/recovery";
