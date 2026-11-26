@@ -21,13 +21,13 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-The `Release` workflow publishes a GitHub release with a source archive and `SHA256SUMS`, and the `Docker image` workflow publishes a multi-architecture image to `ghcr.io/<owner>/homedrive:1.0.0`. Install from a release with:
+The `Release` workflow publishes a GitHub release with a source archive and `SHA256SUMS`, and the `Docker image` workflow publishes a multi-architecture image to `ghcr.io/sreerams89/homedrive:1.0.0`. Install from a release with:
 
 ```bash
-git clone --branch v1.0.0 --depth 1 https://github.com/<owner>/homedrive.git
+git clone --branch v1.0.0 --depth 1 https://github.com/sreerams89/HomeDrive.git
 ```
 
-To let friends use the prebuilt image instead of building on their server, they run `sudo ./install.sh --image ghcr.io/<owner>/homedrive:1.0.0`.
+To let friends use the prebuilt image instead of building on their server, they run `sudo ./install.sh --image ghcr.io/sreerams89/homedrive:1.0.0`.
 
 ## License note
 

@@ -29,12 +29,12 @@ Upload photos, videos and files from your phone, browse the files that are alrea
 You need an always-on Ubuntu (or Debian) server with your USB drive attached, and a free [Tailscale account](https://login.tailscale.com/start).
 
 ```bash
-git clone https://github.com/OWNER/homedrive.git
-cd homedrive
+git clone https://github.com/sreerams89/HomeDrive.git
+cd HomeDrive
 sudo ./install.sh
 ```
 
-Replace `OWNER` with the account that hosts this repository. Prefer a pinned version? Check out a release first: `git checkout v1.0.0`.
+Prefer a pinned version? Check out a release first: `git checkout v1.0.0`.
 
 The script asks a few questions and then:
 
