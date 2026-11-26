@@ -224,3 +224,20 @@ describe("account lifecycle", () => {
     expect(status).toBe(429);
   });
 });
+
+describe("admin-recover script", () => {
+  it("writes a password the app accepts and forces a change", async () => {
+    const { execFileSync } = await import("node:child_process");
+    const script = path.resolve(import.meta.dirname, "../scripts/admin-recover.mjs");
+    const out = execFileSync("node", [script, "nile", "--disable-2fa"], {
+      env: { ...process.env, HOMEDRIVE_DATA: env.data },
+      encoding: "utf8",
+    });
+    const temp = /Temporary password: (\S+)/.exec(out)![1];
+    resetUserCache();
+    const signIn = await call(login, "POST", "/api/auth/login", { body: { username: "nile", password: temp } });
+    expect(signIn.status).toBe(200);
+    expect(signIn.json.needTotp).toBeUndefined();
+    expect(signIn.json.mustChangePassword).toBe(true);
+  });
+});

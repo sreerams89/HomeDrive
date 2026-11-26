@@ -38,6 +38,9 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   serverExternalPackages: ["sharp"],
+  outputFileTracingExcludes: {
+    "*": ["dev-drive/**", ".homedrive-data/**", "data/**", "tests/**", "docs/**", ".github/**", "scripts/**", "*.md", "*.sh", "Dockerfile", "docker-compose.yml"],
+  },
   async headers() {
     return [
       { source: "/api/:path*", headers: securityHeaders },

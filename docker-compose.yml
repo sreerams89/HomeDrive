@@ -1,0 +1,49 @@
+# Settings come from the .env file that install.sh writes next to this file.
+name: homedrive
+
+services:
+  homedrive:
+    image: ${HOMEDRIVE_IMAGE:-homedrive:local}
+    build: .
+    container_name: homedrive
+    restart: unless-stopped
+
+    # Runs as the user that owns the files on the drive, never as a fresh root.
+    user: "${HOMEDRIVE_UID:-1000}:${HOMEDRIVE_GID:-1000}"
+
+    # Hardening: nothing inside the container can be modified or escalated.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+
+    # Only this server can reach the port; Tailscale publishes it privately.
+    ports:
+      - "127.0.0.1:${HOMEDRIVE_PORT:-47310}:47310"
+
+    environment:
+      HOMEDRIVE_ROOT: /drive
+      HOMEDRIVE_DATA: /data
+      HOMEDRIVE_SETUP_CODE: ${HOMEDRIVE_SETUP_CODE:-}
+      HOMEDRIVE_TRUST_PROXY: "true"
+      HOMEDRIVE_READONLY: ${HOMEDRIVE_READONLY:-false}
+      HOMEDRIVE_SESSION_DAYS: ${HOMEDRIVE_SESSION_DAYS:-30}
+
+    volumes:
+      # rslave lets the container notice when the drive is unplugged and plugged back in.
+      - type: bind
+        source: ${HOMEDRIVE_DRIVE_PATH:?Run ./install.sh first (it writes HOMEDRIVE_DRIVE_PATH to .env)}
+        target: /drive
+        bind:
+          propagation: rslave
+      # Accounts and the session secret only. Uploaded files never land here.
+      - ./data:/data
+
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:47310/api/setup').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s

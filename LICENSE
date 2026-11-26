@@ -1,0 +1,33 @@
+HomeDrive Personal Use License
+
+Copyright (c) 2026 The HomeDrive Maintainer. All rights reserved.
+
+You are given permission, free of charge, to:
+
+  1. read and study the source code;
+  2. download it and run an unmodified copy for your own personal,
+     non-commercial use, for example on a home server for yourself and
+     your household.
+
+You may NOT, without the written permission of the copyright holder:
+
+  1. modify, adapt, translate or create derivative works of the software;
+  2. copy, publish, distribute, sublicense, sell, rent or host the software
+     or any part of it for others, whether modified or not;
+  3. use the software for any commercial purpose or as part of a paid or
+     hosted service;
+  4. remove or change this license or any copyright notice.
+
+Configuring the software through its documented settings (the .env file and
+command-line options of the included scripts) is not modification.
+
+NO WARRANTY. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. THE
+SOFTWARE PERMANENTLY DELETES FILES WHEN YOU ASK IT TO AND IS NOT A BACKUP. IN
+NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES, DATA LOSS
+OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR ITS USE.
+
+Third-party components included with or installed by the software remain
+under their own licenses.
