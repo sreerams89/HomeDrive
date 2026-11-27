@@ -188,17 +188,54 @@ fi
 # ---------------------------------------------------------------------------
 info "Choosing your hard drive"
 
+# One JSON object per drive. Empty label or mountpoint must not shift later
+# fields: a tab-separated line collapses blank columns, and this server's USB
+# stick (no volume name, not mounted, model "ProductCode") was saved as
+# UUID=ProductCode instead of its real id 76E8-CACF.
 detect_drives() {
   python3 - <<'PY'
 import json, subprocess, sys
 
 SUPPORTED = {"ext2", "ext3", "ext4", "ntfs", "exfat", "vfat", "btrfs", "xfs"}
 
-def run(*cmd):
-    return subprocess.run(cmd, capture_output=True, text=True).stdout
+def run(*cmd, check=False):
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    if check and result.returncode != 0:
+        sys.stderr.write(result.stderr or f"{cmd[0]} failed\n")
+        sys.exit(result.returncode)
+    return result.stdout
 
-tree = json.loads(run("lsblk", "-J", "-b", "-p", "-o",
-                      "NAME,TYPE,FSTYPE,SIZE,LABEL,UUID,MOUNTPOINT,RM,TRAN,MODEL"))["blockdevices"]
+def clean(value):
+    text = "" if value is None else str(value)
+    for ch in ("\x1e", "\t", "\r", "\n"):
+        text = text.replace(ch, " ")
+    return text.strip()
+
+def mountpoint_of(dev):
+    direct = clean(dev.get("mountpoint"))
+    if direct:
+        return direct
+    for item in dev.get("mountpoints") or []:
+        found = clean(item)
+        if found:
+            return found
+    return ""
+
+def filesystems(node):
+    fs = node.get("fstype")
+    uuid = clean(node.get("uuid"))
+    if fs in SUPPORTED and uuid:
+        yield node, fs, uuid
+    for child in node.get("children") or []:
+        yield from filesystems(child)
+
+raw = run("lsblk", "-J", "-b", "-p", "-o",
+          "NAME,TYPE,FSTYPE,SIZE,LABEL,UUID,MOUNTPOINT,MOUNTPOINTS,TRAN,MODEL", check=True)
+try:
+    tree = json.loads(raw)["blockdevices"]
+except (json.JSONDecodeError, KeyError, TypeError) as exc:
+    sys.stderr.write(f"Could not read the disk list from lsblk: {exc}\n")
+    sys.exit(1)
 
 system_sources = set()
 for target in ("/", "/boot", "/boot/efi", "/home", "/var", "/usr", "/opt"):
@@ -216,48 +253,97 @@ for src in system_sources:
         if len(parts) == 2 and parts[1] == "disk":
             system_disks.add(parts[0])
 
-def clean(value):
-    return (value or "").replace("\t", " ").replace("\n", " ").strip()
-
+seen = set()
 for disk in tree:
-    if disk["name"] in system_disks or disk.get("type") != "disk":
+    if disk.get("name") in system_disks or disk.get("type") != "disk":
         continue
-    candidates = []
-    if disk.get("fstype") and not disk.get("children"):
-        candidates.append(disk)
-    for child in disk.get("children") or []:
-        if child.get("type") == "part" and child.get("fstype"):
-            candidates.append(child)
-    for dev in candidates:
-        fs = dev["fstype"]
-        if fs not in SUPPORTED or not dev.get("uuid"):
+    model = clean(disk.get("model")) or clean(disk.get("tran")) or "disk"
+    for dev, fs, uuid in filesystems(disk):
+        if uuid in seen:
             continue
-        print("\t".join([
-            dev["name"], fs, str(dev.get("size") or 0), clean(dev.get("label")),
-            dev["uuid"], clean(dev.get("mountpoint")),
-            clean(disk.get("model")) or clean(disk.get("tran")) or "disk",
-        ]))
+        seen.add(uuid)
+        print(json.dumps({
+            "name": clean(dev.get("name")),
+            "fs": fs,
+            "size": str(dev.get("size") or 0),
+            "label": clean(dev.get("label")),
+            "uuid": uuid,
+            "mountpoint": mountpoint_of(dev),
+            "model": model,
+        }, ensure_ascii=False))
 PY
+}
+
+# Splits one detect_drives JSON line into name fs size label uuid mp model.
+# The separator is a non-whitespace character, so blank label and mountpoint
+# stay blank instead of sliding the UUID into the wrong column.
+load_drive() {
+  local record="$1" parsed
+  parsed="$(DRIVE_RECORD="$record" python3 - <<'PY'
+import json, os, sys
+try:
+    data = json.loads(os.environ.get("DRIVE_RECORD", ""))
+except json.JSONDecodeError as exc:
+    sys.stderr.write(f"Could not read a drive entry: {exc}\n")
+    sys.exit(1)
+keys = ("name", "fs", "size", "label", "uuid", "mountpoint", "model")
+fields = []
+for key in keys:
+    value = data.get(key)
+    text = "" if value is None else str(value)
+    fields.append(text.replace("\x1e", " "))
+sys.stdout.write("\x1e".join(fields))
+PY
+)" || die "Could not read a drive entry. Nothing was changed."
+  IFS=$'\x1e' read -r name fs size label uuid mp model <<<"$parsed"
+}
+
+uuid_is_filesystem_id() {
+  local uuid="$1"
+  [[ "$uuid" =~ ^[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}$ ]] && return 0
+  [[ "$uuid" =~ ^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$ ]] && return 0
+  return 1
+}
+
+# Never write fstab or udev from a value that is not this device's filesystem id.
+confirm_drive_uuid() {
+  local uuid="$1" dev="$2" link got want
+  if ! uuid_is_filesystem_id "$uuid"; then
+    die "'${uuid}' is not a filesystem id for ${dev}. Nothing was changed."
+  fi
+  link="/dev/disk/by-uuid/${uuid}"
+  if [[ ! -e "$link" ]]; then
+    die "UUID ${uuid} for ${dev} is not in /dev/disk/by-uuid yet. Unplug the drive, plug it back in, wait a few seconds, and run this again."
+  fi
+  got="$(readlink -f "$link")"
+  want="$(readlink -f "$dev")"
+  [[ "$got" == "$want" ]] || die "UUID ${uuid} belongs to ${got}, not ${dev}. Nothing was changed."
 }
 
 human_size() { numfmt --to=iec-i --suffix=B "$1" 2>/dev/null || echo "$1 B"; }
 
-mapfile -t DRIVES < <(detect_drives || true)
+drive_list="$(detect_drives)" || die "Could not list the drives on this server."
+DRIVES=()
+if [[ -n "$drive_list" ]]; then
+  mapfile -t DRIVES <<< "$drive_list"
+fi
 
 pick_drive() {
-  local i=1 line name fs size label uuid mp model
+  local i=1 line
   if [[ -n "$DRIVE_UUID" ]]; then
     for line in "${DRIVES[@]}"; do
-      IFS=$'\t' read -r name fs size label uuid mp model <<<"$line"
-      if [[ "$uuid" == "$DRIVE_UUID" ]]; then CHOSEN="$line"; return 0; fi
+      [[ -n "$line" ]] || continue
+      load_drive "$line"
+      if [[ "${uuid,,}" == "${DRIVE_UUID,,}" ]]; then CHOSEN="$line"; return 0; fi
     done
     die "No usable drive with UUID $DRIVE_UUID was found."
   fi
   (( ${#DRIVES[@]} > 0 )) || die "No suitable external drive was found. Plug the drive in, wait a few seconds and run this again.
-       (Only ext2/3/4, NTFS, exFAT, FAT32, Btrfs and XFS partitions are shown. The server's own disk is always hidden.)"
+       (Only ext2/3/4, NTFS, exFAT, FAT32, Btrfs and XFS are shown. The server's own disk is always hidden.)"
   printf '\n  %-3s %-12s %-8s %-8s %-18s %s\n' "#" "Device" "Type" "Size" "Name" "Currently"
   for line in "${DRIVES[@]}"; do
-    IFS=$'\t' read -r name fs size label uuid mp model <<<"$line"
+    [[ -n "$line" ]] || continue
+    load_drive "$line"
     printf '  %-3s %-12s %-8s %-8s %-18s %s\n' "$i" "$name" "$fs" "$(human_size "$size")" "${label:-(no name)}" "${mp:-not mounted}"
     printf '      %s%s · UUID %s%s\n' "$D" "$model" "$uuid" "$N"
     i=$((i + 1))
@@ -275,8 +361,16 @@ pick_drive() {
 
 CHOSEN=""
 pick_drive
-IFS=$'\t' read -r DEV FSTYPE SIZE LABEL UUID CURRENT_MP MODEL <<<"$CHOSEN"
-ok "Using ${DEV} (${FSTYPE}, $(human_size "$SIZE"), ${LABEL:-no name})"
+load_drive "$CHOSEN"
+DEV="$name"
+FSTYPE="$fs"
+SIZE="$size"
+LABEL="$label"
+UUID="$uuid"
+CURRENT_MP="$mp"
+MODEL="$model"
+confirm_drive_uuid "$UUID" "$DEV"
+ok "Using ${DEV} (${FSTYPE}, $(human_size "$SIZE"), ${LABEL:-no name}, UUID ${UUID})"
 printf '  %s\n' "${D}Nothing will be formatted. HomeDrive will only mount this drive and read and write ordinary files on it.${N}"
 if (( ! ASSUME_YES )) && ! ask "Continue with this drive?"; then
   die "Cancelled. Nothing was changed."
@@ -327,7 +421,13 @@ run cp -p /etc/fstab "$BACKUP"
 update_fstab() {
   local tmp
   tmp="$(mktemp)"
-  grep -vF -e "UUID=${UUID} " /etc/fstab > "$tmp" || true
+  # Replace any earlier HomeDrive line, including one that stored the wrong id.
+  awk -v uuid="$UUID" -v mp="$MOUNT_POINT" '
+    $0 ~ /# homedrive[[:space:]]*$/ { next }
+    index($1, "UUID=") == 1 && substr($1, 6) == uuid { next }
+    $2 == mp { next }
+    { print }
+  ' /etc/fstab > "$tmp"
   printf '%s\n' "$FSTAB_LINE" >> "$tmp"
   cat "$tmp" > /etc/fstab
   rm -f "$tmp"
