@@ -1,12 +1,14 @@
 # HomeDrive
 
-HomeDrive is a private website for the hard drive plugged into a computer at home. From your phone you can browse the files already on that drive, upload photos and videos, and share folders with your family.
+HomeDrive is a private website for the hard drive plugged into a computer at home. Docker runs that website on the home computer. From your phone you open it in the browser, then browse the files already on that drive, upload photos and videos, and share folders with your family.
 
 ![HomeDrive: a small computer connected to an external hard drive](docs/homedrive-banner.jpg)
 
 The files stay on that drive. HomeDrive does not upload them to a storage company, and it does not open the drive to the public internet.
 
-- It works in the phone browser and can be added to the home screen, on Android and iPhone.
+There is no HomeDrive app to install from the App Store or Play Store. The only app you install is Tailscale, and Tailscale only connects the phone to the home computer. You can also save the website to the home screen. That icon opens the same website.
+
+- It works in Safari or Chrome on Android and iPhone.
 - It uses the drive as it already is. The installer does not format, partition, or rearrange it.
 - Unplug the drive and the page says "Drive not connected". Plug it back in and the page sees it again.
 
@@ -43,10 +45,10 @@ You do not forward a port on the home router. Someone who has the link but is no
 ```mermaid
 flowchart LR
   phone[Phone browser]
-  tunnel[Tailscale on your phone and on the home computer]
-  app[HomeDrive]
+  tunnel[Tailscale app]
+  site[HomeDrive website in Docker]
   drive[Your hard drive]
-  phone --> tunnel --> app --> drive
+  phone --> tunnel --> site --> drive
 ```
 
 ## Before you start
@@ -78,11 +80,11 @@ To read what the installer would change, run `sudo ./install.sh --dry-run` first
 
 The installer asks a few questions, then does this:
 
-1. Offers to install Docker and Tailscale if they are missing. Docker is the box that runs the website. Tailscale is the private path. Accept both.
+1. Offers to install Docker and Tailscale if they are missing. Docker runs the HomeDrive website on this computer. Tailscale is the private path from your phone. Accept both.
 2. If this computer is not signed in to Tailscale yet, it prints a link. Open that link and approve it with **your Tailscale account**, the email from the step above.
 3. Lists drives it can use and asks you to pick one. The computer's own system disk is hidden. Nothing on the drive is formatted or deleted.
 4. Mounts that drive at `/mnt/homedrive`, including after a reboot, and mounts it again if you unplug it and plug it back in.
-5. Starts HomeDrive and prints two things. Keep both:
+5. Builds the website into a Docker container, starts it, and prints two things. Keep both:
    - the address, which looks like `https://homeserver.tail1234.ts.net`
    - a one-time setup code
 
@@ -104,9 +106,9 @@ Tailscale's certificate list shows the computer's name. Choose a computer name y
 3. Open the address the installer printed, in Safari or Chrome.
 4. Enter the setup code.
 5. Choose a HomeDrive username and password. Save the 10 recovery codes on paper or in a photo. There is no email reset. Those codes are the way back in if you forget the password.
-6. Add the page to the home screen: the browser menu, then **Add to Home screen** on Android, or **Share**, then **Add to Home Screen** on iPhone.
+6. Optional: save the website to the home screen. In the browser menu, choose **Add to Home screen** on Android, or **Share**, then **Add to Home Screen** on iPhone. The icon opens this website. It does not install a separate app.
 
-From then on, open HomeDrive with the Tailscale app connected, and sign in with your HomeDrive username and password.
+From then on, connect the Tailscale app, open the website, and sign in with your HomeDrive username and password.
 
 ## Add a family member
 
@@ -114,7 +116,7 @@ Each person needs their own Tailscale sign-in and their own HomeDrive username.
 
 1. On [Tailscale's Users page](https://login.tailscale.com/admin/users), signed in as your Tailscale account, invite their email.
 2. They install the Tailscale app and sign in with **that email**, the one you invited. They accept the invite. They do not sign the Tailscale app in with your email.
-3. In HomeDrive, open the profile menu, choose **Manage users**, and add them. Give them the temporary password. HomeDrive asks them to choose their own password at the first sign-in.
+3. In the HomeDrive website, open the profile menu, choose **Manage users**, and add them. Give them the temporary password. The website asks them to choose their own password at the first sign-in.
 
 For each person you choose whether they can see the shared drive, and whether they may delete shared files. Every person also has a private folder that only they can see.
 
@@ -147,7 +149,7 @@ Something not working? See [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
 ## A closer look
 
-- The website is one program, started by Docker. Its disk inside Docker cannot be changed, and it runs as the user that owns the files on the drive.
+- Docker runs the website in one container on the home computer. The container's own disk cannot be changed, and the website runs as the user that owns the files on the drive.
 - The drive is mounted at `/mnt/homedrive` on the home computer and shown to the program as `/drive`.
 - If that path is an empty folder because the drive is unplugged, HomeDrive says "Drive not connected". It does not save uploads onto the computer's own disk.
 - The website's port accepts connections only from the home computer. Tailscale receives the phone visit and passes it to that port.
