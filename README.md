@@ -2,7 +2,7 @@
 
 HomeDrive is a private website for the hard drive plugged into a computer at home. From your phone you can browse the files already on that drive, upload photos and videos, and share folders with your family.
 
-![A small home computer connected by a cable to an external hard drive](docs/mini-pc-and-drive.jpg)
+![HomeDrive: a small computer connected to an external hard drive](docs/mini-pc-and-drive.jpg)
 
 The files stay on that drive. HomeDrive does not upload them to a storage company, and it does not open the drive to the public internet.
 
