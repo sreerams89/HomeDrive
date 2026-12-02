@@ -300,8 +300,12 @@ PY
 
 uuid_is_filesystem_id() {
   local uuid="$1"
+  # FAT and exFAT volume ids look like 76E8-CACF.
   [[ "$uuid" =~ ^[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}$ ]] && return 0
+  # ext4, Btrfs, XFS, and some NTFS ids use the 8-4-4-4-12 form.
   [[ "$uuid" =~ ^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$ ]] && return 0
+  # lsblk prints an NTFS serial as 16 hex digits with no dashes, such as 744A3B644A3B21F2.
+  [[ "$uuid" =~ ^[0-9A-Fa-f]{16}$ ]] && return 0
   return 1
 }
 
